@@ -7,6 +7,7 @@ import {
   generateMaze,
   isFloor,
 } from './maze.js';
+import { spawnBurst, spawnTrail, updateParticles } from './particles.js';
 import { moveWithWallSliding, normalizeVector } from './physics.js';
 import { randomSeed } from './random.js';
 import { boardTransform, drawGame, formatTime } from './render.js';
@@ -47,6 +48,12 @@ const state = {
   key: { x: 1, y: 1 },
   hasKey: false,
   lockedMessageAt: 0,
+  particles: [],
+  shake: 0,
+  facing: { x: 1, y: 0 },
+  speedRatio: 0,
+  lastTrailAt: 0,
+  lastWallHitAt: 0,
   lastFrameAt: performance.now(),
 };
 
@@ -85,6 +92,10 @@ function startLevel(level, seed) {
   state.key = chooseKeyCell(state.maze);
   state.hasKey = false;
   state.lockedMessageAt = 0;
+  state.particles = [];
+  state.shake = 0;
+  state.facing = { x: 1, y: 0 };
+  state.speedRatio = 0;
   revealAround(state.player, 2);
   updateStats();
   setMessage('Find the ember key, then unlock the teal exit.');
@@ -170,13 +181,31 @@ function updateMovement(now) {
   if (state.mode === 'won') return;
 
   const delta = desiredVelocity(deltaSeconds);
-  if (delta.x === 0 && delta.y === 0) return;
+  if (delta.x === 0 && delta.y === 0) {
+    state.speedRatio *= 0.82;
+    return;
+  }
   beginRun(now);
 
   const previousCell = { ...state.player };
   const result = moveWithWallSliding(state.maze, state.body, delta.x, delta.y);
   const travelled = Math.hypot(result.movedX, result.movedY);
   state.distanceTravelled += travelled;
+  state.speedRatio = Math.min(
+    1,
+    travelled / Math.max(0.0001, PLAYER_SPEED * deltaSeconds),
+  );
+  if (travelled > 0.001) {
+    state.facing = normalizeVector(result.movedX, result.movedY);
+    if (now - state.lastTrailAt > 54) {
+      state.lastTrailAt = now;
+      spawnTrail(state.particles, state.body.x, state.body.y);
+    }
+  }
+  if (result.hitWall && now - state.lastWallHitAt > 260) {
+    state.lastWallHitAt = now;
+    state.shake = Math.max(state.shake, 2.4);
+  }
   state.player = {
     x: Math.floor(state.body.x),
     y: Math.floor(state.body.y),
@@ -196,6 +225,14 @@ function updateMovement(now) {
     );
     if (keyDistance < 0.46) {
       state.hasKey = true;
+      state.shake = Math.max(state.shake, 3.2);
+      spawnBurst(
+        state.particles,
+        state.key.x + 0.5,
+        state.key.y + 0.5,
+        ['#ffd166', '#ffb454', '#fff3c4'],
+        42,
+      );
       setMessage('Ember key found — the exit is unlocked.');
       updateStats();
     }
@@ -218,6 +255,14 @@ function finishRun(now) {
   state.finishedAt = now;
   state.elapsedMs = state.startedAt ? now - state.startedAt : 0;
   state.queuedPath = [];
+  state.shake = Math.max(state.shake, 5);
+  spawnBurst(
+    state.particles,
+    state.maze.exit.x + 0.5,
+    state.maze.exit.y + 0.5,
+    ['#55d6be', '#ffd166', '#ffb454', '#fff3c4'],
+    72,
+  );
   setMessage(`Escaped in ${formatTime(state.elapsedMs)} with ${state.steps} steps.`);
   updateStats();
 }
@@ -276,6 +321,27 @@ function applyShotState() {
   state.mode = shot === 'win' ? 'won' : 'playing';
   state.startedAt = performance.now() - state.elapsedMs;
   if (shot === 'win') state.finishedAt = performance.now();
+  if (shot === 'play') {
+    for (let index = 0; index < 22; index += 1) {
+      spawnTrail(state.particles, state.body.x, state.body.y);
+    }
+    spawnBurst(
+      state.particles,
+      state.key.x + 0.5,
+      state.key.y + 0.5,
+      ['#ffd166', '#ffb454'],
+      18,
+    );
+  }
+  if (shot === 'win') {
+    spawnBurst(
+      state.particles,
+      state.maze.exit.x + 0.5,
+      state.maze.exit.y + 0.5,
+      ['#55d6be', '#ffd166', '#ffb454'],
+      58,
+    );
+  }
   setMessage(
     shot === 'win'
       ? `Escaped in ${formatTime(state.elapsedMs)} with ${state.steps} steps.`
@@ -303,6 +369,11 @@ startLevel(1, initialSeed);
 applyShotState();
 
 function frame(now) {
+  const particleDelta = Math.min(50, Math.max(0, now - (state.lastParticleAt ?? now)));
+  state.lastParticleAt = now;
+  updateParticles(state.particles, particleDelta);
+  state.shake *= Math.exp(-particleDelta / 95);
+  if (state.shake < 0.03) state.shake = 0;
   updateMovement(now);
   updateClock(now);
   drawGame(context, state, now);

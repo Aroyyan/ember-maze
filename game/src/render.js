@@ -1,4 +1,5 @@
 import { FLOOR, cellKey } from './maze.js';
+import { drawParticles } from './particles.js';
 
 export const BOARD = { x: 34, y: 34, width: 790, height: 552 };
 export const PANEL = { x: 850, y: 34, width: 236, height: 552 };
@@ -16,7 +17,15 @@ export function drawGame(context, state, now) {
   const { width, height } = context.canvas;
   context.clearRect(0, 0, width, height);
   drawBackdrop(context, width, height);
+  context.save();
+  if (state.shake > 0) {
+    context.translate(
+      Math.sin(now / 17) * state.shake,
+      Math.cos(now / 21) * state.shake * 0.72,
+    );
+  }
   drawMaze(context, state, now);
+  context.restore();
   drawPanel(context, state, now);
   if (state.mode === 'ready') drawReadyOverlay(context, state);
   if (state.mode === 'won') drawWinOverlay(context, state);
@@ -24,9 +33,9 @@ export function drawGame(context, state, now) {
 
 function drawBackdrop(context, width, height) {
   const gradient = context.createRadialGradient(420, 280, 60, 420, 280, 760);
-  gradient.addColorStop(0, '#2a1d13');
-  gradient.addColorStop(0.55, '#1b140f');
-  gradient.addColorStop(1, '#120e0b');
+  gradient.addColorStop(0, '#26313d');
+  gradient.addColorStop(0.52, '#1d1a24');
+  gradient.addColorStop(1, '#120e14');
   context.fillStyle = gradient;
   context.fillRect(0, 0, width, height);
 }
@@ -50,19 +59,28 @@ function drawMaze(context, state, now) {
       if (maze.grid[y][x] === FLOOR) {
         context.fillStyle = explored
           ? (x + y) % 2 === 0
-            ? '#4a3520'
-            : '#42301e'
+            ? '#6b4a2f'
+            : '#5f412b'
           : (x + y) % 2 === 0
-            ? '#241a12'
-            : '#211710';
+            ? '#33291f'
+            : '#2e251d';
         context.fillRect(px, py, view.cell + 0.5, view.cell + 0.5);
+        if (explored && (x * 17 + y * 29) % 7 === 0) {
+          context.fillStyle = 'rgba(255, 226, 184, 0.13)';
+          context.beginPath();
+          context.arc(px + view.cell * 0.68, py + view.cell * 0.34, 1.6, 0, Math.PI * 2);
+          context.fill();
+        }
       } else {
-        context.fillStyle = explored ? '#1d150f' : '#100c09';
-        context.fillRect(px, py, view.cell + 0.5, view.cell + 0.5);
+        context.fillStyle = explored ? '#273746' : '#18222d';
+        roundRect(context, px + 1, py + 1, view.cell - 2, view.cell - 2, 5);
+        context.fill();
         context.fillStyle = explored
-          ? 'rgba(255, 214, 160, 0.12)'
-          : 'rgba(255, 214, 160, 0.035)';
-        context.fillRect(px + 2, py + 2, view.cell - 4, 3);
+          ? 'rgba(164, 216, 230, 0.2)'
+          : 'rgba(164, 216, 230, 0.07)';
+        context.fillRect(px + 3, py + 3, view.cell - 6, 3);
+        context.fillStyle = 'rgba(0, 0, 0, 0.22)';
+        context.fillRect(px + 3, py + view.cell - 5, view.cell - 6, 2);
       }
     }
   }
@@ -70,6 +88,7 @@ function drawMaze(context, state, now) {
   drawExit(context, state, view, now);
   if (!state.hasKey) drawKey(context, state, view, now);
   drawTorchFog(context, state, view, now);
+  drawParticles(context, state.particles, view);
   drawPlayer(context, state, view, now);
 }
 
@@ -96,7 +115,23 @@ function drawExit(context, state, view, now) {
   context.font = `900 ${Math.max(13, view.cell * 0.52)}px system-ui, sans-serif`;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.fillText(state.hasKey ? '↗' : '🔒', 0, 1);
+  if (state.hasKey) {
+    context.fillText('↗', 0, 1);
+  } else {
+    const lock = view.cell * 0.16;
+    context.strokeStyle = '#ffe2b8';
+    context.lineWidth = Math.max(2.5, view.cell * 0.07);
+    context.beginPath();
+    context.arc(0, -lock * 0.35, lock * 0.72, Math.PI, 0);
+    context.stroke();
+    roundRect(context, -lock, -lock * 0.25, lock * 2, lock * 1.55, lock * 0.28);
+    context.fillStyle = '#ffb454';
+    context.fill();
+    context.fillStyle = '#2a160b';
+    context.beginPath();
+    context.arc(0, lock * 0.42, lock * 0.24, 0, Math.PI * 2);
+    context.fill();
+  }
   context.restore();
 }
 
@@ -131,7 +166,7 @@ function drawTorchFog(context, state, view, now) {
   const playerX = view.x + state.body.x * view.cell;
   const playerY = view.y + state.body.y * view.cell;
   const flicker = Math.sin(now / 91) * 7 + Math.sin(now / 37) * 3;
-  const radius = view.cell * 6.4 + flicker;
+  const radius = view.cell * 7.4 + flicker;
   const gradient = context.createRadialGradient(
     playerX,
     playerY,
@@ -141,9 +176,9 @@ function drawTorchFog(context, state, view, now) {
     radius,
   );
   gradient.addColorStop(0, 'rgba(8, 5, 3, 0)');
-  gradient.addColorStop(0.48, 'rgba(8, 5, 3, 0.08)');
-  gradient.addColorStop(0.78, 'rgba(8, 5, 3, 0.52)');
-  gradient.addColorStop(1, 'rgba(5, 3, 2, 0.86)');
+  gradient.addColorStop(0.48, 'rgba(8, 10, 18, 0.04)');
+  gradient.addColorStop(0.78, 'rgba(8, 10, 18, 0.34)');
+  gradient.addColorStop(1, 'rgba(5, 7, 14, 0.68)');
 
   context.save();
   roundRect(context, BOARD.x, BOARD.y, BOARD.width, BOARD.height, 18);
@@ -172,6 +207,12 @@ function drawPlayer(context, state, view, now) {
   const cy = view.y + (state.renderY + 0.5) * view.cell + bob;
 
   context.save();
+  context.translate(cx, cy);
+  const stretch = 1 + state.speedRatio * 0.08;
+  context.rotate(Math.atan2(state.facing.y, state.facing.x));
+  context.scale(stretch, 2 - stretch);
+  context.rotate(-Math.atan2(state.facing.y, state.facing.x));
+  context.translate(-cx, -cy);
   context.shadowColor = '#ffb454';
   context.shadowBlur = 24;
   const body = context.createRadialGradient(
@@ -192,8 +233,22 @@ function drawPlayer(context, state, view, now) {
   context.shadowBlur = 0;
   context.fillStyle = '#2a160b';
   context.beginPath();
-  context.arc(cx - view.cell * 0.11, cy - view.cell * 0.04, view.cell * 0.045, 0, Math.PI * 2);
-  context.arc(cx + view.cell * 0.11, cy - view.cell * 0.04, view.cell * 0.045, 0, Math.PI * 2);
+  const eyeShiftX = state.facing.x * view.cell * 0.045;
+  const eyeShiftY = state.facing.y * view.cell * 0.035;
+  context.arc(
+    cx - view.cell * 0.11 + eyeShiftX,
+    cy - view.cell * 0.04 + eyeShiftY,
+    view.cell * 0.045,
+    0,
+    Math.PI * 2,
+  );
+  context.arc(
+    cx + view.cell * 0.11 + eyeShiftX,
+    cy - view.cell * 0.04 + eyeShiftY,
+    view.cell * 0.045,
+    0,
+    Math.PI * 2,
+  );
   context.fill();
   context.strokeStyle = '#2a160b';
   context.lineWidth = Math.max(2, view.cell * 0.055);
@@ -205,7 +260,7 @@ function drawPlayer(context, state, view, now) {
 
 function drawPanel(context, state, now) {
   roundRect(context, PANEL.x, PANEL.y, PANEL.width, PANEL.height, 22);
-  context.fillStyle = 'rgba(29, 23, 18, 0.94)';
+  context.fillStyle = 'rgba(24, 29, 38, 0.96)';
   context.fill();
   context.strokeStyle = 'rgba(255, 180, 84, 0.24)';
   context.stroke();
@@ -278,7 +333,7 @@ function drawMinimap(context, state, now) {
 
 function drawLegend(context, state) {
   const x = PANEL.x + 22;
-  let y = PANEL.y + 420;
+  let y = PANEL.y + 404;
   const rows = [
     ['#ffb454', 'You'],
     ['#ffd166', state.hasKey ? 'Key collected' : 'Ember key'],
@@ -292,12 +347,26 @@ function drawLegend(context, state) {
     context.fill();
     context.fillStyle = '#e8d9c2';
     context.fillText(label, x + 24, y);
-    y += 31;
+    y += 27;
   }
 
-  context.fillStyle = '#b9a98f';
-  context.font = '600 13px system-ui, sans-serif';
-  context.fillText(`Seed ${state.maze.seed}`, x, PANEL.y + PANEL.height - 24);
+  const objectiveY = PANEL.y + PANEL.height - 52;
+  roundRect(context, x - 4, objectiveY - 24, PANEL.width - 36, 46, 14);
+  context.fillStyle = state.hasKey ? 'rgba(85, 214, 190, 0.14)' : 'rgba(255, 180, 84, 0.14)';
+  context.fill();
+  context.strokeStyle = state.hasKey ? 'rgba(85, 214, 190, 0.42)' : 'rgba(255, 180, 84, 0.42)';
+  context.stroke();
+  context.fillStyle = '#f6ead8';
+  context.font = '800 14px system-ui, sans-serif';
+  context.fillText(
+    state.hasKey ? 'Objective: reach the exit' : 'Objective: find the key',
+    x + 8,
+    objectiveY + 4,
+  );
+
+  context.fillStyle = '#9fb2bd';
+  context.font = '600 12px system-ui, sans-serif';
+  context.fillText(`Seed ${state.maze.seed}`, x, PANEL.y + PANEL.height - 14);
 }
 
 function drawReadyOverlay(context, state) {

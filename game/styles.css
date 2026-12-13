@@ -21,9 +21,9 @@ body {
   min-height: 100vh;
   margin: 0;
   background:
-    radial-gradient(circle at 18% 0%, rgba(255, 122, 54, 0.18), transparent 34rem),
-    radial-gradient(circle at 88% 18%, rgba(85, 214, 190, 0.1), transparent 28rem),
-    #120e0b;
+    radial-gradient(circle at 18% 0%, rgba(255, 122, 54, 0.2), transparent 34rem),
+    radial-gradient(circle at 88% 18%, rgba(85, 214, 190, 0.16), transparent 30rem),
+    linear-gradient(145deg, #111722, #171219 58%, #100d12);
   color: var(--ink);
 }
 

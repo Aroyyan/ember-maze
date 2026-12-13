@@ -11,3 +11,4 @@ screenshots). No local score is invented.
 | 1 | Braiding membuka 13 loop pada seed uji + gerakan kontinu wall-sliding | Path solusi 38 sel; sliding terbukti; browser 0 error; check lokal sama seperti baseline | Commit iterasi 1 |
 | 2 | Fog of war cahaya obor + kunci ember dan pintu keluar terkunci | Kunci seed uji di (9,3), 22 langkah dari start dan 24 ke exit; browser 0 error | Commit iterasi 2 |
 | 3 | Palet slate/ember/teal, partikel obor, screen shake ringan, objective HUD | Browser 0 error, kontrol keyboard+mouse bergerak, responsif 900px tanpa overflow | Commit iterasi 3 |
+| 4 | Audio prosedural Web Audio untuk langkah, bump, kunci, locked, menang + tombol mute/M | Browser 0 error; mute Sound on → Sound off → Sound on; dossier 352.470 byte | Commit iterasi 4 |

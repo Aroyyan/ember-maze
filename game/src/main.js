@@ -1,3 +1,4 @@
+import { createAudioEngine } from './audio.js';
 import { attachInput } from './input.js';
 import {
   cellKey,
@@ -20,6 +21,8 @@ const stepStat = document.querySelector('#stepStat');
 const mapStat = document.querySelector('#mapStat');
 const keyStat = document.querySelector('#keyStat');
 const message = document.querySelector('#message');
+const muteButton = document.querySelector('#muteButton');
+const audio = createAudioEngine();
 
 const params = new URLSearchParams(window.location.search);
 const initialSeed = Number(params.get('seed')) || randomSeed();
@@ -131,6 +134,7 @@ function beginRun(now) {
 }
 
 function handleDirectionChange(direction) {
+  audio.unlock();
   state.inputDirection = direction;
   if (direction.x !== 0 || direction.y !== 0) {
     state.queuedPath = [];
@@ -139,6 +143,7 @@ function handleDirectionChange(direction) {
 }
 
 function requestCell(cell) {
+  audio.unlock();
   if (state.mode === 'won') return;
   const path = findPath(state.maze, state.player, cell);
   if (path.length === 0) {
@@ -205,6 +210,7 @@ function updateMovement(now) {
   if (result.hitWall && now - state.lastWallHitAt > 260) {
     state.lastWallHitAt = now;
     state.shake = Math.max(state.shake, 2.4);
+    audio.bump();
   }
   state.player = {
     x: Math.floor(state.body.x),
@@ -214,6 +220,7 @@ function updateMovement(now) {
 
   if (state.player.x !== previousCell.x || state.player.y !== previousCell.y) {
     state.steps += 1;
+    audio.step();
     revealAround(state.player, 2);
     updateStats();
   }
@@ -233,6 +240,7 @@ function updateMovement(now) {
         ['#ffd166', '#ffb454', '#fff3c4'],
         42,
       );
+      audio.key();
       setMessage('Ember key found — the exit is unlocked.');
       updateStats();
     }
@@ -246,6 +254,7 @@ function updateMovement(now) {
     finishRun(now);
   } else if (exitDistance < 0.52 && !state.hasKey && now - state.lockedMessageAt > 1800) {
     state.lockedMessageAt = now;
+    audio.locked();
     setMessage('Locked. Find the golden ember key first.');
   }
 }
@@ -256,6 +265,7 @@ function finishRun(now) {
   state.elapsedMs = state.startedAt ? now - state.startedAt : 0;
   state.queuedPath = [];
   state.shake = Math.max(state.shake, 5);
+  audio.win();
   spawnBurst(
     state.particles,
     state.maze.exit.x + 0.5,
@@ -287,6 +297,15 @@ function setMessage(text) {
 }
 
 function handleAction(action) {
+  audio.unlock();
+  if (action === 'mute') {
+    const muted = audio.toggleMute();
+    muteButton.textContent = muted ? 'Sound off' : 'Sound on';
+    muteButton.setAttribute('aria-pressed', String(muted));
+    setMessage(muted ? 'Sound muted.' : 'Sound on.');
+    return;
+  }
+  audio.click();
   if (action === 'restart') startLevel(state.level, state.seed);
   if (action === 'new') startLevel(state.level, randomSeed());
   if (action === 'confirm' && state.mode === 'won') {
@@ -350,6 +369,9 @@ function applyShotState() {
   updateStats();
 }
 
+muteButton.addEventListener('click', () => {
+  handleAction('mute');
+});
 document.querySelector('#restartButton').addEventListener('click', () => {
   handleAction('restart');
 });

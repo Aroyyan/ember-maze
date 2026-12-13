@@ -155,6 +155,41 @@ export function findPath(maze, start, goal) {
   return path.reverse();
 }
 
+export function chooseKeyCell(maze) {
+  const fromStart = distanceMap(maze, maze.start);
+  const fromExit = distanceMap(maze, maze.exit);
+  const exitDistance = fromStart.get(cellKey(maze.exit.x, maze.exit.y)) ?? 1;
+  let best = maze.exit;
+  let bestScore = -Infinity;
+
+  for (let y = 1; y < maze.rows - 1; y += 2) {
+    for (let x = 1; x < maze.cols - 1; x += 2) {
+      if (!isFloor(maze, x, y)) continue;
+      if ((x === maze.start.x && y === maze.start.y) || (x === maze.exit.x && y === maze.exit.y)) {
+        continue;
+      }
+      const startDistance = fromStart.get(cellKey(x, y));
+      const exitLeg = fromExit.get(cellKey(x, y));
+      if (startDistance === undefined || exitLeg === undefined) continue;
+      const ratio = startDistance / exitDistance;
+      if (ratio < 0.3 || ratio > 0.92) continue;
+
+      const neighbours = DIRECTIONS.filter((direction) =>
+        isFloor(maze, x + direction.x, y + direction.y),
+      ).length;
+      const detour = startDistance + exitLeg - exitDistance;
+      const balance = Math.min(startDistance, exitLeg);
+      const deadEndBonus = neighbours === 1 ? exitDistance * 0.22 : 0;
+      const score = detour * 1.35 + balance + deadEndBonus;
+      if (score > bestScore) {
+        bestScore = score;
+        best = { x, y };
+      }
+    }
+  }
+  return best;
+}
+
 export function floorCount(maze) {
   return maze.grid.reduce(
     (total, row) => total + row.filter((cell) => cell === FLOOR).length,

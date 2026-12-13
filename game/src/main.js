@@ -1,5 +1,12 @@
 import { attachInput } from './input.js';
-import { cellKey, findPath, floorCount, generateMaze, isFloor } from './maze.js';
+import {
+  cellKey,
+  chooseKeyCell,
+  findPath,
+  floorCount,
+  generateMaze,
+  isFloor,
+} from './maze.js';
 import { moveWithWallSliding, normalizeVector } from './physics.js';
 import { randomSeed } from './random.js';
 import { boardTransform, drawGame, formatTime } from './render.js';
@@ -10,6 +17,7 @@ const levelStat = document.querySelector('#levelStat');
 const timeStat = document.querySelector('#timeStat');
 const stepStat = document.querySelector('#stepStat');
 const mapStat = document.querySelector('#mapStat');
+const keyStat = document.querySelector('#keyStat');
 const message = document.querySelector('#message');
 
 const params = new URLSearchParams(window.location.search);
@@ -36,6 +44,9 @@ const state = {
   finishedAt: null,
   mode: 'ready',
   mapPercent: 0,
+  key: { x: 1, y: 1 },
+  hasKey: false,
+  lockedMessageAt: 0,
   lastFrameAt: performance.now(),
 };
 
@@ -71,9 +82,12 @@ function startLevel(level, seed) {
   state.startedAt = null;
   state.finishedAt = null;
   state.mode = 'ready';
+  state.key = chooseKeyCell(state.maze);
+  state.hasKey = false;
+  state.lockedMessageAt = 0;
   revealAround(state.player, 2);
   updateStats();
-  setMessage('Reach the teal exit portal. Loops give you route choices.');
+  setMessage('Find the ember key, then unlock the teal exit.');
 }
 
 function syncRenderPosition() {
@@ -175,11 +189,28 @@ function updateMovement(now) {
     updateStats();
   }
 
+  if (!state.hasKey) {
+    const keyDistance = Math.hypot(
+      state.body.x - (state.key.x + 0.5),
+      state.body.y - (state.key.y + 0.5),
+    );
+    if (keyDistance < 0.46) {
+      state.hasKey = true;
+      setMessage('Ember key found — the exit is unlocked.');
+      updateStats();
+    }
+  }
+
   const exitDistance = Math.hypot(
     state.body.x - (state.maze.exit.x + 0.5),
     state.body.y - (state.maze.exit.y + 0.5),
   );
-  if (exitDistance < 0.42) finishRun(now);
+  if (exitDistance < 0.42 && state.hasKey) {
+    finishRun(now);
+  } else if (exitDistance < 0.52 && !state.hasKey && now - state.lockedMessageAt > 1800) {
+    state.lockedMessageAt = now;
+    setMessage('Locked. Find the golden ember key first.');
+  }
 }
 
 function finishRun(now) {
@@ -203,6 +234,7 @@ function updateStats() {
   timeStat.textContent = formatTime(state.elapsedMs);
   stepStat.textContent = String(state.steps);
   mapStat.textContent = `${state.mapPercent}%`;
+  keyStat.textContent = state.hasKey ? 'Unlocked' : 'Find it';
 }
 
 function setMessage(text) {
@@ -240,13 +272,14 @@ function applyShotState() {
   state.steps = travelled.length;
   state.distanceTravelled = travelled.length;
   state.elapsedMs = shot === 'win' ? 48_600 : 21_400;
+  state.hasKey = shot === 'win';
   state.mode = shot === 'win' ? 'won' : 'playing';
   state.startedAt = performance.now() - state.elapsedMs;
   if (shot === 'win') state.finishedAt = performance.now();
   setMessage(
     shot === 'win'
       ? `Escaped in ${formatTime(state.elapsedMs)} with ${state.steps} steps.`
-      : 'Branching loops reward a better route.',
+      : 'Torchlight reveals the route — find the ember key.',
   );
   updateStats();
 }

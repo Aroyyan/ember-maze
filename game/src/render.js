@@ -46,19 +46,30 @@ function drawMaze(context, state, now) {
     for (let x = 0; x < maze.cols; x += 1) {
       const px = view.x + x * view.cell;
       const py = view.y + y * view.cell;
+      const explored = state.explored.has(cellKey(x, y));
       if (maze.grid[y][x] === FLOOR) {
-        context.fillStyle = (x + y) % 2 === 0 ? '#3a2b1d' : '#34261a';
+        context.fillStyle = explored
+          ? (x + y) % 2 === 0
+            ? '#4a3520'
+            : '#42301e'
+          : (x + y) % 2 === 0
+            ? '#241a12'
+            : '#211710';
         context.fillRect(px, py, view.cell + 0.5, view.cell + 0.5);
       } else {
-        context.fillStyle = '#17110d';
+        context.fillStyle = explored ? '#1d150f' : '#100c09';
         context.fillRect(px, py, view.cell + 0.5, view.cell + 0.5);
-        context.fillStyle = 'rgba(255, 214, 160, 0.08)';
+        context.fillStyle = explored
+          ? 'rgba(255, 214, 160, 0.12)'
+          : 'rgba(255, 214, 160, 0.035)';
         context.fillRect(px + 2, py + 2, view.cell - 4, 3);
       }
     }
   }
 
   drawExit(context, state, view, now);
+  if (!state.hasKey) drawKey(context, state, view, now);
+  drawTorchFog(context, state, view, now);
   drawPlayer(context, state, view, now);
 }
 
@@ -71,21 +82,87 @@ function drawExit(context, state, view, now) {
   context.save();
   context.translate(cx, cy);
   context.scale(pulse, pulse);
-  context.shadowColor = '#55d6be';
+  context.shadowColor = state.hasKey ? '#55d6be' : '#ff7a36';
   context.shadowBlur = 22;
-  context.strokeStyle = '#7df0d7';
+  context.strokeStyle = state.hasKey ? '#7df0d7' : '#ffb454';
   context.lineWidth = Math.max(3, view.cell * 0.12);
   context.beginPath();
   context.arc(0, 0, view.cell * 0.34, 0, Math.PI * 2);
   context.stroke();
-  context.fillStyle = 'rgba(85, 214, 190, 0.2)';
+  context.fillStyle = state.hasKey ? 'rgba(85, 214, 190, 0.2)' : 'rgba(255, 122, 54, 0.18)';
   context.fill();
   context.shadowBlur = 0;
   context.fillStyle = '#d9fff5';
   context.font = `900 ${Math.max(13, view.cell * 0.52)}px system-ui, sans-serif`;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.fillText('↗', 0, 1);
+  context.fillText(state.hasKey ? '↗' : '🔒', 0, 1);
+  context.restore();
+}
+
+function drawKey(context, state, view, now) {
+  const cx = view.x + (state.key.x + 0.5) * view.cell;
+  const cy = view.y + (state.key.y + 0.5) * view.cell + Math.sin(now / 240) * 2;
+  const scale = view.cell / 34;
+
+  context.save();
+  context.translate(cx, cy);
+  context.rotate(-0.45);
+  context.scale(scale, scale);
+  context.shadowColor = '#ffd166';
+  context.shadowBlur = 18;
+  context.strokeStyle = '#ffd166';
+  context.lineWidth = 5;
+  context.beginPath();
+  context.arc(-8, 0, 8, 0, Math.PI * 2);
+  context.stroke();
+  context.beginPath();
+  context.moveTo(0, 0);
+  context.lineTo(17, 0);
+  context.moveTo(11, 0);
+  context.lineTo(11, 8);
+  context.moveTo(17, 0);
+  context.lineTo(17, 10);
+  context.stroke();
+  context.restore();
+}
+
+function drawTorchFog(context, state, view, now) {
+  const playerX = view.x + state.body.x * view.cell;
+  const playerY = view.y + state.body.y * view.cell;
+  const flicker = Math.sin(now / 91) * 7 + Math.sin(now / 37) * 3;
+  const radius = view.cell * 6.4 + flicker;
+  const gradient = context.createRadialGradient(
+    playerX,
+    playerY,
+    view.cell * 1.15,
+    playerX,
+    playerY,
+    radius,
+  );
+  gradient.addColorStop(0, 'rgba(8, 5, 3, 0)');
+  gradient.addColorStop(0.48, 'rgba(8, 5, 3, 0.08)');
+  gradient.addColorStop(0.78, 'rgba(8, 5, 3, 0.52)');
+  gradient.addColorStop(1, 'rgba(5, 3, 2, 0.86)');
+
+  context.save();
+  roundRect(context, BOARD.x, BOARD.y, BOARD.width, BOARD.height, 18);
+  context.clip();
+  context.fillStyle = gradient;
+  context.fillRect(BOARD.x, BOARD.y, BOARD.width, BOARD.height);
+
+  const glow = context.createRadialGradient(
+    playerX,
+    playerY,
+    0,
+    playerX,
+    playerY,
+    view.cell * 3.4,
+  );
+  glow.addColorStop(0, 'rgba(255, 180, 84, 0.2)');
+  glow.addColorStop(1, 'rgba(255, 180, 84, 0)');
+  context.fillStyle = glow;
+  context.fillRect(BOARD.x, BOARD.y, BOARD.width, BOARD.height);
   context.restore();
 }
 
@@ -172,6 +249,15 @@ function drawMinimap(context, state, now) {
   context.arc(exitX, exitY, Math.max(3.5, cell * 0.42), 0, Math.PI * 2);
   context.fill();
 
+  if (!state.hasKey && explored.has(cellKey(state.key.x, state.key.y))) {
+    const keyX = originX + (state.key.x + 0.5) * cell;
+    const keyY = originY + (state.key.y + 0.5) * cell;
+    context.fillStyle = '#ffd166';
+    context.beginPath();
+    context.arc(keyX, keyY, Math.max(3.5, cell * 0.42), 0, Math.PI * 2);
+    context.fill();
+  }
+
   const playerX = originX + (state.renderX + 0.5) * cell;
   const playerY = originY + (state.renderY + 0.5) * cell;
   context.fillStyle = '#ffb454';
@@ -195,8 +281,8 @@ function drawLegend(context, state) {
   let y = PANEL.y + 420;
   const rows = [
     ['#ffb454', 'You'],
-    ['#55d6be', 'Exit portal'],
-    ['#8a6a45', 'Explored corridor'],
+    ['#ffd166', state.hasKey ? 'Key collected' : 'Ember key'],
+    ['#55d6be', state.hasKey ? 'Exit unlocked' : 'Locked exit'],
   ];
   context.font = '700 14px system-ui, sans-serif';
   for (const [color, label] of rows) {
@@ -217,8 +303,8 @@ function drawLegend(context, state) {
 function drawReadyOverlay(context, state) {
   drawOverlayCard(context, 'Escape the Ember Maze', [
     `Level ${state.level} · ${state.maze.cols} × ${state.maze.rows} labyrinth`,
-    'Move with WASD, arrows, or a click.',
-    'Reveal the map and reach the teal portal.',
+    'Your torch reveals the map as you travel.',
+    'Find the ember key, then unlock the exit.',
   ], 'Press any movement key to begin');
 }
 

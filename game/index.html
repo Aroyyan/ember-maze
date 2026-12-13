@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ember Maze</title>
+    <meta
+      name="description"
+      content="Explore a torch-lit labyrinth, reveal its map, and escape against the clock."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d1712'/%3E%3Cpath d='M32 8 52 32 32 56 12 32Z' fill='%23ffb454'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">◆</span>
+          <div>
+            <h1>Ember Maze</h1>
+            <p>Find the exit. Beat the clock.</p>
+          </div>
+        </div>
+
+        <section class="stats" aria-label="Run statistics">
+          <div class="stat"><span>Level</span><strong id="levelStat">1</strong></div>
+          <div class="stat"><span>Time</span><strong id="timeStat">0:00.0</strong></div>
+          <div class="stat"><span>Steps</span><strong id="stepStat">0</strong></div>
+          <div class="stat"><span>Map</span><strong id="mapStat">0%</strong></div>
+        </section>
+
+        <nav class="actions" aria-label="Game actions">
+          <button id="restartButton" type="button">Restart</button>
+          <button id="newButton" type="button">New maze</button>
+        </nav>
+      </header>
+
+      <section class="stage" aria-label="Ember Maze game board">
+        <canvas id="gameCanvas" width="1120" height="620"></canvas>
+        <div id="message" class="message" role="status" aria-live="polite"></div>
+      </section>
+
+      <footer class="help">
+        <span><kbd>WASD</kbd> / <kbd>←↑↓→</kbd> move</span>
+        <span>Click a corridor to walk there</span>
+        <span><kbd>R</kbd> restart</span>
+        <span><kbd>N</kbd> new maze</span>
+      </footer>
+    </main>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

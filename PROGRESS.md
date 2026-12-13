@@ -1,0 +1,10 @@
+# Ember Maze progress
+
+Validation note: this machine has no Docker and this bounty has no local
+grade, so each stage is measured with the make.fun CLI `check`, the local
+dossier build, and a real Chromium play-test (console errors, controls, and
+screenshots). No local score is invented.
+
+| Iterasi | Perubahan | Skor Lokal | Status |
+| --- | --- | --- | --- |
+| Baseline | Maze prosedural lengkap, exit portal, minimap yang terisi, timer, langkah, keyboard + klik | Check lokal lolos kecuali bundle transkrip; browser 0 error; dossier 328.793 byte | Commit baseline |

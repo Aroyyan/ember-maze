@@ -1,5 +1,6 @@
 import { attachInput } from './input.js';
 import { cellKey, findPath, floorCount, generateMaze, isFloor } from './maze.js';
+import { moveWithWallSliding, normalizeVector } from './physics.js';
 import { randomSeed } from './random.js';
 import { boardTransform, drawGame, formatTime } from './render.js';
 
@@ -14,26 +15,28 @@ const message = document.querySelector('#message');
 const params = new URLSearchParams(window.location.search);
 const initialSeed = Number(params.get('seed')) || randomSeed();
 const shot = params.get('shot');
+const PLAYER_RADIUS = 0.31;
+const PLAYER_SPEED = 5.35; // cells per second
 
 const state = {
   level: 1,
   seed: initialSeed,
   maze: null,
   player: { x: 1, y: 1 },
+  body: { x: 1.5, y: 1.5, radius: PLAYER_RADIUS },
   renderX: 1,
   renderY: 1,
-  from: { x: 1, y: 1 },
-  to: { x: 1, y: 1 },
-  moveStartedAt: 0,
-  moving: false,
+  inputDirection: { x: 0, y: 0 },
   queuedPath: [],
   explored: new Set(),
   steps: 0,
+  distanceTravelled: 0,
   elapsedMs: 0,
   startedAt: null,
   finishedAt: null,
   mode: 'ready',
   mapPercent: 0,
+  lastFrameAt: performance.now(),
 };
 
 function mazeSizeForLevel(level) {
@@ -47,23 +50,35 @@ function startLevel(level, seed) {
   const size = mazeSizeForLevel(level);
   state.level = level;
   state.seed = seed;
-  state.maze = generateMaze({ ...size, seed });
+  state.maze = generateMaze({
+    ...size,
+    seed,
+    braid: Math.min(0.24, 0.15 + level * 0.012),
+  });
   state.player = { ...state.maze.start };
-  state.renderX = state.player.x;
-  state.renderY = state.player.y;
-  state.from = { ...state.player };
-  state.to = { ...state.player };
-  state.moving = false;
+  state.body = {
+    x: state.maze.start.x + 0.5,
+    y: state.maze.start.y + 0.5,
+    radius: PLAYER_RADIUS,
+  };
+  syncRenderPosition();
+  state.inputDirection = { x: 0, y: 0 };
   state.queuedPath = [];
   state.explored = new Set();
   state.steps = 0;
+  state.distanceTravelled = 0;
   state.elapsedMs = 0;
   state.startedAt = null;
   state.finishedAt = null;
   state.mode = 'ready';
   revealAround(state.player, 2);
   updateStats();
-  setMessage('Reach the teal exit portal.');
+  setMessage('Reach the teal exit portal. Loops give you route choices.');
+}
+
+function syncRenderPosition() {
+  state.renderX = state.body.x - 0.5;
+  state.renderY = state.body.y - 0.5;
 }
 
 function revealAround(center, radius) {
@@ -90,15 +105,12 @@ function beginRun(now) {
   }
 }
 
-function requestDirection(direction) {
-  if (state.mode === 'won') return;
-  state.queuedPath = [];
-  const target = {
-    x: state.player.x + direction.x,
-    y: state.player.y + direction.y,
-  };
-  if (isFloor(state.maze, target.x, target.y)) queueCells([target]);
-  else setMessage('That way is blocked by stone.');
+function handleDirectionChange(direction) {
+  state.inputDirection = direction;
+  if (direction.x !== 0 || direction.y !== 0) {
+    state.queuedPath = [];
+    beginRun(performance.now());
+  }
 }
 
 function requestCell(cell) {
@@ -108,47 +120,66 @@ function requestCell(cell) {
     setMessage('Click a corridor you can reach.');
     return;
   }
-  queueCells(path);
+  state.queuedPath = path;
+  beginRun(performance.now());
 }
 
-function queueCells(cells) {
-  state.queuedPath = cells;
-  startNextStep(performance.now());
-}
+function desiredVelocity(deltaSeconds) {
+  if (state.inputDirection.x !== 0 || state.inputDirection.y !== 0) {
+    const direction = normalizeVector(state.inputDirection.x, state.inputDirection.y);
+    return {
+      x: direction.x * PLAYER_SPEED * deltaSeconds,
+      y: direction.y * PLAYER_SPEED * deltaSeconds,
+    };
+  }
 
-function startNextStep(now) {
-  if (state.moving || state.queuedPath.length === 0 || state.mode === 'won') return;
-  const next = state.queuedPath.shift();
-  if (!isFloor(state.maze, next.x, next.y)) return;
-  beginRun(now);
-  state.from = { ...state.player };
-  state.to = next;
-  state.moveStartedAt = now;
-  state.moving = true;
+  while (state.queuedPath.length > 0) {
+    const waypoint = state.queuedPath[0];
+    const targetX = waypoint.x + 0.5;
+    const targetY = waypoint.y + 0.5;
+    const dx = targetX - state.body.x;
+    const dy = targetY - state.body.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance < 0.045) {
+      state.queuedPath.shift();
+      continue;
+    }
+    const travel = Math.min(distance, PLAYER_SPEED * deltaSeconds);
+    return { x: (dx / distance) * travel, y: (dy / distance) * travel };
+  }
+  return { x: 0, y: 0 };
 }
 
 function updateMovement(now) {
-  if (!state.moving) return;
-  const duration = 112;
-  const progress = Math.min(1, (now - state.moveStartedAt) / duration);
-  const eased = 1 - (1 - progress) ** 2;
-  state.renderX = state.from.x + (state.to.x - state.from.x) * eased;
-  state.renderY = state.from.y + (state.to.y - state.from.y) * eased;
+  const deltaSeconds = Math.min(0.05, Math.max(0, (now - state.lastFrameAt) / 1000));
+  state.lastFrameAt = now;
+  if (state.mode === 'won') return;
 
-  if (progress < 1) return;
-  state.player = { ...state.to };
-  state.renderX = state.player.x;
-  state.renderY = state.player.y;
-  state.moving = false;
-  state.steps += 1;
-  revealAround(state.player, 2);
-  updateStats();
+  const delta = desiredVelocity(deltaSeconds);
+  if (delta.x === 0 && delta.y === 0) return;
+  beginRun(now);
 
-  if (state.player.x === state.maze.exit.x && state.player.y === state.maze.exit.y) {
-    finishRun(now);
-    return;
+  const previousCell = { ...state.player };
+  const result = moveWithWallSliding(state.maze, state.body, delta.x, delta.y);
+  const travelled = Math.hypot(result.movedX, result.movedY);
+  state.distanceTravelled += travelled;
+  state.player = {
+    x: Math.floor(state.body.x),
+    y: Math.floor(state.body.y),
+  };
+  syncRenderPosition();
+
+  if (state.player.x !== previousCell.x || state.player.y !== previousCell.y) {
+    state.steps += 1;
+    revealAround(state.player, 2);
+    updateStats();
   }
-  startNextStep(now);
+
+  const exitDistance = Math.hypot(
+    state.body.x - (state.maze.exit.x + 0.5),
+    state.body.y - (state.maze.exit.y + 0.5),
+  );
+  if (exitDistance < 0.42) finishRun(now);
 }
 
 function finishRun(now) {
@@ -203,11 +234,11 @@ function applyShotState() {
   const travelled = path.slice(0, targetIndex + 1);
   for (const cell of travelled) revealAround(cell, 2);
   state.player = travelled[travelled.length - 1] ?? { ...state.maze.start };
-  state.renderX = state.player.x;
-  state.renderY = state.player.y;
-  state.from = { ...state.player };
-  state.to = { ...state.player };
+  state.body.x = state.player.x + 0.5;
+  state.body.y = state.player.y + 0.5;
+  syncRenderPosition();
   state.steps = travelled.length;
+  state.distanceTravelled = travelled.length;
   state.elapsedMs = shot === 'win' ? 48_600 : 21_400;
   state.mode = shot === 'win' ? 'won' : 'playing';
   state.startedAt = performance.now() - state.elapsedMs;
@@ -215,7 +246,7 @@ function applyShotState() {
   setMessage(
     shot === 'win'
       ? `Escaped in ${formatTime(state.elapsedMs)} with ${state.steps} steps.`
-      : 'The explored map fills as you travel.',
+      : 'Branching loops reward a better route.',
   );
   updateStats();
 }
@@ -229,7 +260,7 @@ document.querySelector('#newButton').addEventListener('click', () => {
 
 attachInput({
   canvas,
-  onDirection: requestDirection,
+  onDirectionChange: handleDirectionChange,
   onCell: requestCell,
   onAction: handleAction,
   cellFromPoint,

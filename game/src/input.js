@@ -9,21 +9,57 @@ const KEY_DIRECTIONS = new Map([
   ['d', { x: 1, y: 0 }],
 ]);
 
-export function attachInput({ canvas, onDirection, onCell, onAction, cellFromPoint }) {
+export function attachInput({
+  canvas,
+  onDirectionChange,
+  onCell,
+  onAction,
+  cellFromPoint,
+}) {
+  const held = new Set();
+
+  function publishDirection() {
+    let x = 0;
+    let y = 0;
+    for (const key of held) {
+      const direction = KEY_DIRECTIONS.get(key);
+      x += direction.x;
+      y += direction.y;
+    }
+    onDirectionChange({ x, y });
+  }
+
   window.addEventListener('keydown', (event) => {
     const key = event.key.toLowerCase();
-    const direction = KEY_DIRECTIONS.get(key);
-    if (direction) {
+    if (KEY_DIRECTIONS.has(key)) {
       event.preventDefault();
-      onDirection(direction);
+      if (!held.has(key)) {
+        held.add(key);
+        publishDirection();
+      }
       return;
     }
+    if (event.repeat) return;
     if (key === 'r') onAction('restart');
     if (key === 'n') onAction('new');
+    if (key === 'm') onAction('mute');
     if (key === 'enter' || key === ' ') {
       event.preventDefault();
       onAction('confirm');
     }
+  });
+
+  window.addEventListener('keyup', (event) => {
+    const key = event.key.toLowerCase();
+    if (!KEY_DIRECTIONS.has(key)) return;
+    event.preventDefault();
+    held.delete(key);
+    publishDirection();
+  });
+
+  window.addEventListener('blur', () => {
+    held.clear();
+    publishDirection();
   });
 
   canvas.addEventListener('pointerdown', (event) => {

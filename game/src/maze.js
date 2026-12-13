@@ -14,7 +14,7 @@ export function cellKey(x, y) {
   return `${x},${y}`;
 }
 
-export function generateMaze({ cols, rows, seed }) {
+export function generateMaze({ cols, rows, seed, braid = 0 }) {
   const random = createRandom(seed);
   const grid = Array.from({ length: rows }, () => Array(cols).fill(WALL));
   const stack = [{ x: 1, y: 1 }];
@@ -50,6 +50,27 @@ export function generateMaze({ cols, rows, seed }) {
     stack.push({ x: next.x, y: next.y });
   }
 
+  // Braiding removes selected interior walls after the perfect maze is carved.
+  // Those extra openings create loops and genuine route choices instead of a
+  // single solution corridor with only dead-end branches.
+  let loopsOpened = 0;
+  if (braid > 0) {
+    const candidates = [];
+    for (let y = 1; y < rows - 1; y += 1) {
+      for (let x = 1; x < cols - 1; x += 1) {
+        if (grid[y][x] !== WALL) continue;
+        const horizontal = grid[y][x - 1] === FLOOR && grid[y][x + 1] === FLOOR;
+        const vertical = grid[y - 1][x] === FLOOR && grid[y + 1][x] === FLOOR;
+        if (horizontal !== vertical) candidates.push({ x, y });
+      }
+    }
+    const target = Math.floor(candidates.length * Math.min(0.35, braid));
+    for (const wall of shuffled(candidates, random).slice(0, target)) {
+      grid[wall.y][wall.x] = FLOOR;
+      loopsOpened += 1;
+    }
+  }
+
   const start = { x: 1, y: 1 };
   const distances = distanceMap(grid, start);
   let exit = start;
@@ -63,7 +84,7 @@ export function generateMaze({ cols, rows, seed }) {
     }
   }
 
-  return { cols, rows, seed, grid, start, exit };
+  return { cols, rows, seed, braid, loopsOpened, grid, start, exit };
 }
 
 export function isFloor(maze, x, y) {

@@ -85,9 +85,11 @@ function drawMaze(context, state, now) {
     }
   }
 
+  drawTorchFog(context, state, view, now);
+  // Objective beacons stay readable through the fog; the corridors around
+  // them remain hidden until the torch or explored map reveals the route.
   drawExit(context, state, view, now);
   if (!state.hasKey) drawKey(context, state, view, now);
-  drawTorchFog(context, state, view, now);
   drawParticles(context, state.particles, view);
   drawPlayer(context, state, view, now);
 }

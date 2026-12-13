@@ -341,7 +341,7 @@ function applyShotState() {
   state.startedAt = performance.now() - state.elapsedMs;
   if (shot === 'win') state.finishedAt = performance.now();
   if (shot === 'play') {
-    for (let index = 0; index < 22; index += 1) {
+    for (let index = 0; index < 14; index += 1) {
       spawnTrail(state.particles, state.body.x, state.body.y);
     }
     spawnBurst(
@@ -349,7 +349,7 @@ function applyShotState() {
       state.key.x + 0.5,
       state.key.y + 0.5,
       ['#ffd166', '#ffb454'],
-      18,
+      7,
     );
   }
   if (shot === 'win') {
